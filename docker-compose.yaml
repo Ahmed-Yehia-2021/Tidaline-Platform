@@ -1,0 +1,201 @@
+name: tidaline-case-study
+
+
+services:
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: kafka
+    hostname: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_LISTENERS: CONTROLLER://0.0.0.0:29093,INTERNAL://0.0.0.0:29092,HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,HOST://localhost:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "kafka-topics --bootstrap-server localhost:9092 --list >/dev/null 2>&1",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    volumes:
+      - kafka_kraft_data:/var/lib/kafka/data
+    networks:
+      - case-study-network
+
+  postgres:
+    image: postgres:15
+    container_name: postgres
+    hostname: postgres
+    ports:
+      - "7432:5432"
+    environment:
+      POSTGRES_DB: maritime_logistics
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    command:
+      [
+        "postgres",
+        "-c",
+        "wal_level=logical",
+        "-c",
+        "max_replication_slots=10",
+        "-c",
+        "max_wal_senders=10",
+      ]
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U postgres -d maritime_logistics -h localhost",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./stream/create_earthquakes.sql:/docker-entrypoint-initdb.d/01-earthquakes.sql:ro
+    restart: unless-stopped
+    networks:
+      - case-study-network
+
+  stream_extractor:
+    build:
+      context: ./stream
+      dockerfile: Dockerfile
+    container_name: stream_extractor
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: maritime_logistics
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      RETRY_SECONDS: 10
+      LOG_LEVEL: INFO
+    restart: unless-stopped
+    networks:
+      - case-study-network
+
+  kafka-connect:
+    image: debezium/connect:2.5
+    container_name: kafka-connect
+    hostname: kafka-connect
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8083:8083"
+    environment:
+      BOOTSTRAP_SERVERS: kafka:29092
+      GROUP_ID: case-study-connect
+      CONFIG_STORAGE_TOPIC: case-study-connect-configs
+      OFFSET_STORAGE_TOPIC: case-study-connect-offsets
+      STATUS_STORAGE_TOPIC: case-study-connect-status
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+      KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl --silent --fail http://localhost:8083/connector-plugins >/dev/null",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - case-study-network
+
+  debezium-setup:
+    image: curlimages/curl:latest
+    container_name: debezium-setup
+    depends_on:
+      kafka-connect:
+        condition: service_healthy
+    networks:
+      - case-study-network
+    command: 
+      - "-c"
+      - |
+        echo "Waiting for Kafka Connect to be ready..."
+        # The depends_on already checks health, but a small sleep ensures the API is ready to accept POST requests
+        sleep 5
+        echo "Sending Debezium configuration..."
+        curl -i -X POST -H "Accept:application/json" -H "Content-Type:application/json" kafka-connect:8083/connectors/ -d '{
+          "name": "earthquakes-connector",
+          "config": {
+            "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+            "database.hostname": "postgres",
+            "database.port": "5432",
+            "database.user": "postgres",
+            "database.password": "postgres",
+            "database.dbname": "maritime_logistics",
+            "topic.prefix": "maritime_server",
+            "table.include.list": "public.earthquakes",
+            "plugin.name": "pgoutput"
+          }
+        }'
+        echo "Debezium configuration sent!"
+    entrypoint: [ "/bin/sh" ]
+
+  sftp:
+    image: atmoz/sftp:debian
+    container_name: sftp
+    hostname: sftp
+    ports:
+      - "2222:22"
+    command: batch:batchpass:1001:1001:data
+    volumes:
+      - ./batch/data:/data
+      - ./batch/data:/home/batch/data
+    restart: unless-stopped
+    networks:
+      - case-study-network
+
+  batch-generator:
+    build:
+      context: ./batch
+      dockerfile: Dockerfile
+    container_name: batch-generator
+    volumes:
+      - ./batch/data:/app/data
+    environment:
+      VESSEL_REQUEST_DELAY: "2"
+    networks:
+      - case-study-network
+
+
+networks:
+  case-study-network:
+    name: tidaline-case-study-network
+    driver: bridge
+
+volumes:
+  kafka_kraft_data:
+  postgres_data:
