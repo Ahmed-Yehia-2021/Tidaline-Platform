@@ -1,7 +1,30 @@
 name: tidaline-case-study
 
-
 services:
+  itvdelab:
+    image: itversity/itvdelab:latest
+    container_name: itvdelab
+    hostname: itvdelab
+    ports:
+      # Hadoop - HDFS
+      - "9870:9870"
+      - "9864:9864"
+
+      # Hadoop - YARN
+      - "8088:8088"
+      - "8042:8042"
+
+      # Jupyter
+      - "8888:8888"
+
+    volumes:
+      - ./itversity-material:/home/itversity/itversity-material
+      - ./itvdelab-data:/data
+    environment:
+      SHELL: /bin/bash
+    restart: unless-stopped
+    networks:
+      - case-study-network
   kafka:
     image: confluentinc/cp-kafka:7.4.0
     container_name: kafka
@@ -132,38 +155,6 @@ services:
     networks:
       - case-study-network
 
-  debezium-setup:
-    image: curlimages/curl:latest
-    container_name: debezium-setup
-    depends_on:
-      kafka-connect:
-        condition: service_healthy
-    networks:
-      - case-study-network
-    command: 
-      - "-c"
-      - |
-        echo "Waiting for Kafka Connect to be ready..."
-        # The depends_on already checks health, but a small sleep ensures the API is ready to accept POST requests
-        sleep 5
-        echo "Sending Debezium configuration..."
-        curl -i -X POST -H "Accept:application/json" -H "Content-Type:application/json" kafka-connect:8083/connectors/ -d '{
-          "name": "earthquakes-connector",
-          "config": {
-            "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
-            "database.hostname": "postgres",
-            "database.port": "5432",
-            "database.user": "postgres",
-            "database.password": "postgres",
-            "database.dbname": "maritime_logistics",
-            "topic.prefix": "maritime_server",
-            "table.include.list": "public.earthquakes",
-            "plugin.name": "pgoutput"
-          }
-        }'
-        echo "Debezium configuration sent!"
-    entrypoint: [ "/bin/sh" ]
-
   sftp:
     image: atmoz/sftp:debian
     container_name: sftp
@@ -177,19 +168,6 @@ services:
     restart: unless-stopped
     networks:
       - case-study-network
-
-  batch-generator:
-    build:
-      context: ./batch
-      dockerfile: Dockerfile
-    container_name: batch-generator
-    volumes:
-      - ./batch/data:/app/data
-    environment:
-      VESSEL_REQUEST_DELAY: "2"
-    networks:
-      - case-study-network
-
 
 networks:
   case-study-network:
