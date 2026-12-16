@@ -2,6 +2,31 @@ name: tidaline-case-study
 
 
 services:
+
+  itvdelab:
+    image: itversity/itvdelab:latest
+    container_name: itvdelab
+    hostname: itvdelab
+    ports:
+      # Hadoop - HDFS
+      - "9870:9870"
+      - "9864:9864"
+
+      # Hadoop - YARN
+      - "8088:8088"
+      - "8042:8042"
+
+      # Jupyter
+      - "8888:8888"
+
+    volumes:
+      - ./itversity-material:/home/itversity/itversity-material
+      - ./itvdelab-data:/data
+    environment:
+      SHELL: /bin/bash
+    restart: unless-stopped
+    networks:
+      - case-study-network
   kafka:
     image: confluentinc/cp-kafka:7.4.0
     container_name: kafka
@@ -199,3 +224,6 @@ networks:
 volumes:
   kafka_kraft_data:
   postgres_data:
+
+
+
