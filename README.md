@@ -16,10 +16,8 @@ An end-to-end data platform for **Tidaline** (Tidal + Line), a fictional logisti
 - [Data Layers & Modeling](#data-layers--modeling)
 - [Analytics & Dashboards](#analytics--dashboards)
 - [Reliability & Engineering Practices](#reliability--engineering-practices)
-- [Repository Structure](#repository-structure)
 - [Getting Started](#getting-started)
 - [Version Control Workflow](#version-control-workflow)
-- [Team](#team)
 
 ---
 
@@ -154,21 +152,6 @@ The Power BI reports cover four business areas:
 - **Reproducibility**: the whole stack runs through Docker Compose
 - **CI/CD** with GitHub Actions for automated testing and deployment
 
-## Repository Structure
-
-<!-- TODO: adjust this tree to match the real repository layout -->
-
-```text
-.
-├── ingestion/          # Ports, vessels and seismic ingestion jobs
-├── airflow/            # DAGs and Airflow configuration
-├── cdc/                # Debezium and Kafka connector configuration
-├── spark/              # Streaming, archive, Silver and Gold Spark jobs
-├── warehouse/          # Hive and Snowflake DDL, data model
-├── docs/               # Project documentation and diagrams
-├── docker-compose.yml
-└── README.md
-```
 
 ## Getting Started
 
@@ -199,15 +182,3 @@ docker compose up -d
 - One feature branch per ticket or feature; each ticket is a GitHub issue with its commits linked to it
 - Integration branches are used only for merging work together; `main` always holds a stable, working version
 - Pull requests are reviewed for merge conflicts and missing documentation before merging
-- GitHub Actions run tests and deployment automatically
-
-## Team
-
-<!-- TODO: add team member names and GitHub profiles -->
-
-| Name | Role |
-|---|---|
-| Ahmed Yehia | TODO |
-| TODO | TODO |
-| TODO | TODO |
-| TODO | TODO |
