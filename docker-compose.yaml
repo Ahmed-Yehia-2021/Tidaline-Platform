@@ -156,6 +156,7 @@ services:
       - ./airflow/logs:/opt/airflow/logs
       - ./airflow/plugins:/opt/airflow/plugins
       - ./airflow/config:/opt/airflow/config
+      - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - case-study-network
 
@@ -265,27 +266,11 @@ services:
       - "2222:22"
     command: batch:batchpass:1001:1001:data
     volumes:
-      - ./batch/data:/data
-      - ./batch/data:/home/batch/data
+      - batch_data:/home/batch/data
     restart: unless-stopped
     networks:
       - case-study-network
 
-  # =====================================
-  # Batch data generator
-  # =====================================
-  batch-generator:
-    build:
-      context: ./batch
-      dockerfile: Dockerfile
-    # image: tidaline-batch:latest
-    container_name: batch-generator
-    volumes:
-      - ./batch/data:/app/data
-    environment:
-      VESSEL_REQUEST_DELAY: "2"
-    networks:
-      - case-study-network
 
 # =====================================
 # Networks
@@ -303,3 +288,6 @@ volumes:
   postgres_data:
   airflow_postgres_data:
     name: tidaline-airflow-postgres-data
+
+  batch_data:
+    name: tidaline-batch-data
