@@ -1,0 +1,3 @@
+{"timestamp":"2026-12-23T21:16:50.460757Z","level":"info","event":"::group::Pre Execute","ti_id":"01a2a4c3-8c67-7840-b94f-9f9922910e6d","logger":"task","filename":"task_runner.py","lineno":2626}
+{"timestamp":"2026-12-23T21:17:08.090121Z","level":"info","event":"::endgroup::","ti_id":"01a2a4c3-8c67-7840-b94f-9f9922910e6d","logger":"task"}
+{"timestamp":"2026-12-23T21:17:08.091439Z","level":"error","event":"Could not reach the Execution API server. Verify the `[core] execution_api_server_url` (or `[api] base_url`) setting points at a reachable Airflow API server.","ti_id":"01a2a4c3-8c67-7840-b94f-9f9922910e6d","server":"http://localhost:8080/execution/","error":"timed out","logger":"task"}
