@@ -157,6 +157,7 @@ services:
       - ./airflow/plugins:/opt/airflow/plugins
       - ./airflow/config:/opt/airflow/config
       - /var/run/docker.sock:/var/run/docker.sock
+      - batch_data:/app/data
     networks:
       - case-study-network
 
