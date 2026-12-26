@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pendulum
 from airflow.providers.docker.operators.docker import DockerOperator
-from airflow.sdk import dag, get_current_context, task
+from airflow.sdk import dag, task
 from docker.types import Mount
 from hdfs import InsecureClient
 
@@ -52,8 +52,7 @@ def tidaline_ports_ingestion():
         if not source.is_file():
             raise FileNotFoundError(f"File not found in the volume: {source}")
 
-        run_date = get_current_context()["dag_run"].run_after.strftime("%Y-%m-%d")
-        target = f"/data/ports/{run_date}/{source.name}"
+        target = f"/data/ports/{source.name}"
 
         client = InsecureClient("http://itvdelab:9870", user="itversity")
         client.upload(target, str(source), overwrite=True)
