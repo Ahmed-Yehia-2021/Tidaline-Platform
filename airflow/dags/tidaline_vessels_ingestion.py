@@ -1,10 +1,13 @@
 from datetime import timedelta
 
+from click import get_current_context
+
 import pendulum
 from airflow.sdk import dag
 from airflow.providers.docker.operators.docker import DockerOperator
 from docker.types import Mount
-
+from pathlib import Path
+from hdfs import InsecureClient
 
 @dag(
     dag_id="tidaline_vessels_ingestion",
@@ -39,5 +42,17 @@ def tidaline_vessels_ingestion():
         execution_timeout=timedelta(hours=6),
     )
 
+# @task
+# def volume_to_hdfs():
 
-tidaline_vessels_ingestion()
+
+#         run_date = get_current_context()["dag_run"].run_after.strftime("%Y-%m-%d")
+#         target = f"/user/itversity/raw/vessels/dt={run_date}"
+#         client = InsecureClient("http://itvdelab:9870", user="itversity")
+
+#         for path in Path("/opt/airflow/batch").iterdir():
+#             if path.is_file():
+#                 client.upload(f"{target}/{path.name}", str(path), overwrite=True)
+
+
+# tidaline_vessels_ingestion() >> volume_to_hdfs()
