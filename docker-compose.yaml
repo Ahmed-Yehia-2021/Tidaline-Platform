@@ -260,9 +260,11 @@ services:
   # SFTP
   # =====================================
   sftp:
-    image: atmoz/sftp:debian
+    build: ./sftp
     container_name: sftp
     hostname: sftp
+    environment:
+      META_DB_PASSWORD: postgres
     ports:
       - "2222:22"
     command: batch:batchpass:1001:1001:data
