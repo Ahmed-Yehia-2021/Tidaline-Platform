@@ -4,10 +4,11 @@ from pathlib import Path
 
 import pendulum
 from airflow.providers.docker.operators.docker import DockerOperator
-from airflow.sdk import dag, get_current_context, task
+from airflow.sdk import dag, task
 from docker.types import Mount
 from hdfs import InsecureClient
-
+import docker
+from airflow.sdk import get_current_context
 
 @dag(
     dag_id="tidaline_ports_ingestion",
@@ -42,21 +43,19 @@ def tidaline_ports_ingestion():
         retry_delay=timedelta(minutes=5),
     )
 
-    @task
+    @task(retries=3)
     def sftp_to_hdfs(last_line: str):
         match = re.search(r"ports/[^\s/]+\.csv", last_line)
         if not match:
             raise ValueError(f"No CSV path in XCom: {last_line!r}")
 
-        source = Path("/app/data") / match.group()
-        if not source.is_file():
-            raise FileNotFoundError(f"File not found in the volume: {source}")
-
         run_date = get_current_context()["dag_run"].run_after.strftime("%Y-%m-%d")
-        target = f"/data/ports/{run_date}/{source.name}"
-
-        client = InsecureClient("http://itvdelab:9870", user="itversity")
-        client.upload(target, str(source), overwrite=True)
+        code, output = docker.from_env().containers.get("sftp").exec_run(
+            ["/opt/venv/bin/python", "/scripts/upload_hdfs.py", run_date, match.group()]
+        )
+        print(output.decode())
+        if code != 0:
+            raise RuntimeError("Upload to HDFS failed")
 
     sftp_to_hdfs(ingest_ports.output)
 
